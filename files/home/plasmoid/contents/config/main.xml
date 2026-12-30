@@ -14,6 +14,8 @@
     <entry name="layoutMode" type="Int"><default>0</default></entry>
     <entry name="showLabels" type="Bool"><default>false</default></entry>
     <entry name="interval" type="Int"><default>100</default></entry>
+    <entry name="batterySlowdown" type="Bool"><default>true</default></entry>
+    <entry name="batteryInterval" type="Int"><default>500</default></entry>
     <entry name="holdTime" type="Int"><default>80</default></entry>
   </group>
   <group name="Disk">

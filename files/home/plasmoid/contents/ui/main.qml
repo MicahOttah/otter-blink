@@ -59,7 +59,24 @@ PlasmoidItem {
     }
 
     readonly property var cfg: Plasmoid.configuration
-    readonly property string cmd: "cat /proc/diskstats; echo @@NET; cat /proc/net/dev; echo @@MEM; grep '^Dirty:' /proc/meminfo"
+
+    // Runs up to 50 times a second, so keep it to one plain program: without
+    // shell syntax it is started directly, with no shell and no extra processes.
+    // Only the files the visible LEDs need are read.
+    readonly property string cmd: {
+        const files = []
+        if (cfg.showDisk) files.push("/proc/diskstats")
+        if (anyNet) files.push("/proc/net/dev")
+        if (cfg.showDisk && cfg.writeMode !== 0) files.push("/proc/meminfo")
+        return files.length ? "cat " + files.join(" ") : ""
+    }
+    // A different set of files has no comparable previous sample
+    onCmdChanged: { last = null; avgBase = null }
+
+    // Without a known power state, assume mains
+    readonly property bool onBattery: power.data["AC Adapter"]?.["Plugged in"] === false
+    // Never faster on battery than on mains
+    readonly property int pollInterval: Math.max(cfg.interval, cfg.batterySlowdown && onBattery ? cfg.batteryInterval : 0, 20)
 
     readonly property var diskRe: makeRegex(cfg.deviceRegex)
     readonly property var lanRe: makeRegex(cfg.lanRegex)
@@ -138,11 +155,18 @@ PlasmoidItem {
         const seen = { disk: [], lan: [], wlan: [] }
         let section = "disk"
 
+        // Of /proc/meminfo only one line matters, so don't walk through the rest
+        const mem = text.indexOf("MemTotal:")
+        if (mem >= 0) {
+            const m = /^Dirty:\s+(\d+)/m.exec(text.slice(mem))
+            if (m) s.dirty = Number(m[1]) * 1024
+            text = text.slice(0, mem)
+        }
+
         for (const raw of text.split("\n")) {
             const line = raw.trim()
             if (!line) continue
-            if (line === "@@NET") { section = "net"; continue }
-            if (line === "@@MEM") { section = "mem"; continue }
+            if (line.startsWith("Inter-|")) { section = "net"; continue }
 
             if (section === "disk") {
                 const f = line.split(/\s+/)
@@ -151,7 +175,7 @@ PlasmoidItem {
                     s.write += Number(f[9])   // sectors written
                     seen.disk.push(f[2])
                 }
-            } else if (section === "net") {
+            } else {
                 const i = line.indexOf(":")
                 if (i < 0) continue
                 const name = line.slice(0, i).trim()
@@ -162,9 +186,6 @@ PlasmoidItem {
                 } else if (wlanRe.test(name)) {
                     s.wlanRx += Number(f[0]); s.wlanTx += Number(f[8]); seen.wlan.push(name)
                 }
-            } else {
-                const f = line.split(/\s+/)
-                if (f[0] === "Dirty:") s.dirty = Number(f[1]) * 1024
             }
         }
 
@@ -215,14 +236,21 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (sourceName, data) => {
             disconnectSource(sourceName)
-            if (data["exit code"] === 0)
+            if (sourceName === root.cmd && data["exit code"] === 0)
                 root.parse(data["stdout"])
         }
     }
 
+    // Signals changes by itself, so watching it costs no polling
+    P5Support.DataSource {
+        id: power
+        engine: "powermanagement"
+        connectedSources: ["AC Adapter"]
+    }
+
     Timer {
-        interval: Math.max(root.cfg.interval, 20)
-        running: true
+        interval: root.pollInterval
+        running: root.cmd !== ""
         repeat: true
         triggeredOnStart: true
         onTriggered: {

@@ -66,7 +66,7 @@ No special hardware, drivers or software needed. On Linux it reads the standard 
 
 **Configure (right-click)**
 
-- General: colors, off brightness, LED size, spacing, layout, labels, poll interval, blink duration
+- General: colors, off brightness, LED size, spacing, layout, labels, poll interval, a slower poll interval on battery, blink duration
 - Disk: show or hide, device filter (regex), and what the write LED tracks
 - Network: show or hide Ethernet and Wi-Fi, interface filters (regex), combine into one pair, and a threshold to ignore background chatter
 
@@ -89,6 +89,8 @@ The kernel only refreshes its cache counter about once per second, so cache mode
 | `/proc/diskstats` | Sectors read and written (always 512-byte units) |
 | `/proc/net/dev` | Bytes received and transmitted per interface |
 | `/proc/meminfo` | The `Dirty` counter for cache mode |
+
+Each poll starts one short-lived `cat` that reads only the files the enabled LEDs need. That is still the main cost of the widget, so a longer poll interval saves power. On battery it polls every 500 ms by default; the General page has a switch to turn that off and a setting for the interval.
 
 The default disk filter matches whole physical disks (`sd`, `hd`, `vd`, `nvme`, `mmcblk`) and skips partitions, device mapper volumes and zram, so nothing is counted twice. The default interface filters match names starting with `en` or `eth` (Ethernet) and `wl` or `wlan` (Wi-Fi). Run `ip -br link` to see yours.
 

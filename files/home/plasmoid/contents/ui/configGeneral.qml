@@ -16,6 +16,8 @@ KCM.SimpleKCM {
     property alias cfg_layoutMode: layoutMode.currentIndex
     property alias cfg_showLabels: showLabels.checked
     property alias cfg_interval: interval.value
+    property alias cfg_batterySlowdown: batterySlowdown.checked
+    property alias cfg_batteryInterval: batteryInterval.value
     property alias cfg_holdTime: holdTime.value
 
     Kirigami.FormLayout {
@@ -76,6 +78,16 @@ KCM.SimpleKCM {
         QQC2.SpinBox {
             id: interval
             Kirigami.FormData.label: i18n("Poll interval (ms):")
+            from: 20; to: 2000; stepSize: 10
+        }
+        QQC2.CheckBox {
+            id: batterySlowdown
+            text: i18n("Poll more slowly on battery")
+        }
+        QQC2.SpinBox {
+            id: batteryInterval
+            enabled: batterySlowdown.checked
+            Kirigami.FormData.label: i18n("Poll interval on battery (ms):")
             from: 20; to: 2000; stepSize: 10
         }
         QQC2.SpinBox {
